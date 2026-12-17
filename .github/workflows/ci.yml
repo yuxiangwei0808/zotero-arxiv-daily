@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - codex/personal-digest
 
   pull_request:
     branches:
@@ -21,4 +22,4 @@ jobs:
 
       - name: Run Pytest
         run: |
-          uv run pytest -m "" --cov=src/zotero_arxiv_daily --cov-report=term-missing
+          uv run --frozen pytest -m "" --cov=src/zotero_arxiv_daily --cov-report=term-missing

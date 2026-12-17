@@ -1,34 +1,61 @@
-name: Test
+name: Check digest without sending
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      deliver:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
-  calculate-and-send:
+  digest:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      #  with:
-      #    repository: ${{ vars.REPOSITORY }}
-      #    ref: ${{ vars.REF }}
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7.1.4
+      - run: uv sync --frozen --no-dev
 
-      - name: Setup uv
-        uses: astral-sh/setup-uv@v7.1.4
-
-
-      - name: Run script
+      - name: Run digest
         env:
           ZOTERO_ID: ${{ secrets.ZOTERO_ID }}
           ZOTERO_KEY: ${{ secrets.ZOTERO_KEY }}
           SENDER: ${{ secrets.SENDER }}
           RECEIVER: ${{ secrets.RECEIVER }}
           SENDER_PASSWORD: ${{ secrets.SENDER_PASSWORD }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_API_BASE: ${{ secrets.OPENAI_API_BASE }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
           CUSTOM_CONFIG: ${{ vars.CUSTOM_CONFIG }}
+          DRY_RUN: ${{ !inputs.deliver }}
         run: |
-          export DEBUG=true
+          for key in ZOTERO_ID ZOTERO_KEY SENDER RECEIVER SENDER_PASSWORD OPENCODE_GO_API_KEY CUSTOM_CONFIG; do
+            if [[ -z "${!key}" ]]; then echo "::error::Missing $key"; exit 1; fi
+          done
           printf "%b\n" "$CUSTOM_CONFIG" > config/custom.yaml
-          echo "Use custom config: "
-          cat config/custom.yaml
-          uv run src/zotero_arxiv_daily/main.py
+          if [[ "$DRY_RUN" == true ]]; then
+            .venv/bin/python - <<'PY'
+          import os
+          from hydra import compose, initialize
+          from zotero_arxiv_daily.opencode import go_client
+          from zotero_arxiv_daily.utils import digest_smtp
+          with initialize(config_path="config", version_base=None):
+              email = compose(config_name="default").email
+          with go_client(os.environ["OPENCODE_GO_API_KEY"]) as client:
+              client.get("v1/usage").raise_for_status()
+          print("Go authentication passed")
+          with digest_smtp(email) as smtp:
+              smtp.login(email.sender, email.sender_password)
+          print("SMTP authentication passed")
+          PY
+          fi
+          .venv/bin/python src/zotero_arxiv_daily/main.py \
+            digest.enabled=true digest.dry_run="$DRY_RUN" digest.paid=true \
+            digest.provider=go digest.profile=config/topics.json digest.share_context=false \
+            digest.astra.enabled=false executor.debug=false executor.reranker=local \
+            'executor.source=[arxiv]' 'source.arxiv.category=[cs.AI,cs.CV,cs.LG,cs.CL,q-bio.NC,cs.NE]' \
+            reranker.local.model=sentence-transformers/all-MiniLM-L6-v2 reranker.local.encode_kwargs=null
+          if [[ "$DRY_RUN" == true ]]; then test -s .digest/preview.html; fi

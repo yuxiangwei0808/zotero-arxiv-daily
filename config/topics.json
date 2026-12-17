@@ -1,0 +1,12 @@
+{
+  "topics": {
+    "Neuroscience and AI": ["brain encoding", "brain decoding", "neural activity", "fMRI", "computational neuroscience"],
+    "World models": ["world model", "latent dynamics", "video prediction", "JEPA"],
+    "Medical imaging": ["medical imaging", "MRI reconstruction", "computed tomography"],
+    "Agent learning": ["self-improvement", "self-distillation", "self-evolving agents", "agent training"],
+    "Agent evaluation": ["agent evaluation", "agent benchmark", "scientific agents", "tool use"],
+    "Memory and reasoning": ["agent memory", "long-term memory", "reasoning", "planning"],
+    "Neural architecture": ["neural architecture search", "network design", "neural circuits"],
+    "Method transfer": ["continual learning", "test-time adaptation", "inverse rendering", "program synthesis"]
+  }
+}

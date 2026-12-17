@@ -3,6 +3,7 @@ import re
 import glob
 import math
 import smtplib
+import ssl
 from collections import Counter
 from email.header import Header
 from email.mime.text import MIMEText
@@ -139,6 +140,16 @@ def glob_match(path:str, pattern:str) -> bool:
     re_pattern = glob.translate(pattern,recursive=True)
     return re.match(re_pattern, path) is not None
 
+def digest_smtp(email):
+    port = int(email.smtp_port)
+    context = ssl.create_default_context()
+    if port == 465:
+        return smtplib.SMTP_SSL(email.smtp_server, port, timeout=30, context=context)
+    server = smtplib.SMTP(email.smtp_server, port, timeout=30)
+    server.starttls(context=context)
+    return server
+
+
 def send_email(config:DictConfig, html:str):
     sender = config.email.sender
     receiver = config.email.receiver
@@ -154,6 +165,12 @@ def send_email(config:DictConfig, html:str):
     msg['To'] = _format_addr('You <%s>' % receiver)
     today = datetime.datetime.now().strftime('%Y/%m/%d')
     msg['Subject'] = Header(f'Daily arXiv {today}', 'utf-8').encode()
+
+    if config.get("digest", {}).get("enabled"):
+        with digest_smtp(config.email) as server:
+            server.login(sender, password)
+            server.sendmail(sender, [receiver], msg.as_string())
+        return
 
     try:
         server = smtplib.SMTP(smtp_server, smtp_port)

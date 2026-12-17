@@ -52,3 +52,43 @@ executor:
   max_paper_num: 100 # The maximum number of the papers presented in the email. Example: 100
   source: ??? # The sources of papers to retrieve. Example: ['arxiv','biorxiv','medrxiv','chemrxiv']
   reranker: local # The reranker to use. Example: 'local' or 'api'
+
+digest:
+  enabled: false
+  dry_run: true
+  paid: false
+  share_context: false
+  connections: true
+  compact: false
+  test_mode: false
+  profile: null
+  zotero_db: null
+  state: .digest
+  limit: 12
+  shortlist: 60
+  minimum: 0.32
+  daily_usd: 0.32
+  monthly_usd: 10
+  provider: go
+  go:
+    stop_percent: 90
+    second_count: 4
+    screen: {model: mimo-v2.6-pro, tokens: 4800}
+    review: {model: kimi-k3.1-pro, tokens: 3200, context: 12000}
+    second: {model: minimax-m4, tokens: 4800, context: 12000}
+    synthesis: {model: kimi-k3.1-pro, tokens: 2400}
+  astra:
+    enabled: false
+    model: gpt-6.3-astra
+    effort: low
+    context: 16000
+    tokens: 2400
+    input: 8
+    cached_input: 0.40
+    write_30m: 10
+    output: 40
+  # Existing standalone Responses routes for provider=openai.
+  deep_count: 2
+  screen: {model: gpt-6-luna, input: 0.10, cached_input: 0.01, write_30m: 0.125, output: 0.50, tokens: 2200, effort: none}
+  review: {model: gpt-6.1-terra, input: 1, cached_input: 0.05, write_30m: 1.25, output: 5, tokens: 1400, context: 7000, effort: low}
+  deep: {model: gpt-6.2-sol, input: 2, cached_input: 0.10, write_30m: 2.50, output: 10, tokens: 2200, context: 18000, effort: low}

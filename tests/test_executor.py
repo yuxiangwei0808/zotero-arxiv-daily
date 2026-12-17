@@ -148,7 +148,8 @@ def test_fetch_zotero_corpus_paper_with_zero_collections(config, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_run_end_to_end(config, monkeypatch):
+@pytest.mark.parametrize("use_llm", [True, False])
+def test_run_end_to_end(config, monkeypatch, use_llm):
     """Full pipeline: Zotero fetch -> filter -> retrieve -> rerank -> TLDR -> email."""
     import smtplib
 
@@ -167,6 +168,10 @@ def test_run_end_to_end(config, monkeypatch):
         config.executor.source = ["arxiv"]
         config.executor.reranker = "api"
         config.executor.send_empty = False
+
+    if not use_llm:
+        config.llm.api.key = ""
+        config.llm.api.base_url = ""
 
     # 1. Stub pyzotero
     stub_zot = make_stub_zotero_client()
@@ -207,6 +212,14 @@ def test_run_end_to_end(config, monkeypatch):
     assert len(sent) == 1, "Email should have been sent"
     _, _, email_body = sent[0]
     assert "text/html" in email_body
+    if use_llm:
+        assert retrieved[0].tldr
+    else:
+        from email import message_from_string
+
+        assert executor.openai_client is None
+        html = next(part for part in message_from_string(email_body).walk() if part.get_content_type() == "text/html")
+        assert f"<strong>Abstract:</strong> {retrieved[0].abstract}" in html.get_payload(decode=True).decode()
 
 
 def test_run_no_papers_send_empty_false(config, monkeypatch):
